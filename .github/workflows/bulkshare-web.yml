@@ -1,0 +1,32 @@
+name: BulkShare web build
+on:
+  push:
+    branches: [feat/bulkshare-complete-ui]
+  pull_request:
+    branches: [main]
+    paths: ["bulk1/**", ".github/workflows/bulkshare-web.yml"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bulk1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bulk1/package-lock.json
+      - name: Install dependencies and refresh lockfile if needed
+        run: npm install
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Expo web export
+        run: npx expo export --platform web
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: bulkshare-web-dist
+          path: bulk1/dist
+          retention-days: 7

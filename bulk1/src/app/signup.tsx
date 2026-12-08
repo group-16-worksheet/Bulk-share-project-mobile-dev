@@ -1,220 +1,123 @@
-import  { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  StatusBar,
-  ScrollView,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { router } from 'expo-router';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import SocialAuthButtons from '../components/SocialAuthButtons';
+import { supabase, supabaseConfigured } from '../lib/supabase';
 
-export default function SignUpScreen() {
-  const router = useRouter();
-  const [fullName, setFullName] = useState('');
+export default function Signup() {
+  const { width } = useWindowDimensions();
+  const compact = width < 360;
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [agree, setAgree] = useState(false);
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    if (loading) return;
+    if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || phone.replace(/\D/g, '').length < 10 || password.length < 8 || password !== confirm || !agree) {
+      setError('Please check your details, use matching passwords of at least 8 characters, and accept the terms.');
+      return;
+    }
+    if (!supabaseConfigured) {
+      setError('The app cannot reach its account service because its Supabase configuration is missing. Please contact support.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: { full_name: name.trim(), phone: phone.trim() },
+        },
+      });
+      if (signUpError) throw signUpError;
+      if (!data.user) throw new Error('Supabase did not return an account. Please try again.');
+      if (data.session) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) throw signOutError;
+      }
+      router.replace({ pathname: '/welcomepage', params: { registered: '1' } });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'We could not create your account. Please try again.';
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fields = [
+    { value: name, change: setName, placeholder: 'Full name', type: 'default' as const, secure: false, caps: 'words' as const },
+    { value: email, change: setEmail, placeholder: 'Email address', type: 'email-address' as const, secure: false, caps: 'none' as const },
+    { value: phone, change: setPhone, placeholder: 'Phone number', type: 'phone-pad' as const, secure: false, caps: 'none' as const },
+    { value: password, change: setPassword, placeholder: 'Password (at least 8 characters)', type: 'default' as const, secure: !show, caps: 'none' as const },
+    { value: confirm, change: setConfirm, placeholder: 'Confirm password', type: 'default' as const, secure: !show, caps: 'none' as const },
+  ];
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-
-      {/* Top Cream Section */}
-      <View style={styles.topSection}>
-        <Text style={styles.logo}>
-          <Text style={styles.bulk}>Bulk</Text>
-          <Text style={styles.share}>Share</Text>
-        </Text>
-      </View>
-
-      {/* Green Section */}
-      <View style={styles.greenSection}>
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Let’s get you started</Text>
-
-          {/* Full Name */}
-          <TextInput
-            style={styles.input}
-            placeholder="Full Name"
-            placeholderTextColor="#ccc"
-            value={fullName}
-            onChangeText={setFullName}
-          />
-
-          {/* Phone Number */}
-          <View style={styles.inputRow}>
-            <Text style={styles.flag}>🇳🇬</Text>
-            <Text style={styles.code}>+234</Text>
-            <TextInput
-              style={styles.phoneInput}
-              placeholder="Enter Phone Number"
-              placeholderTextColor="#ccc"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-          </View>
-
-          {/* Password */}
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            placeholderTextColor="#ccc"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
-
-          {/* Confirm Password */}
-          <TextInput
-            style={styles.input}
-            placeholder="Confirm Password"
-            placeholderTextColor="#ccc"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            secureTextEntry
-          />
-
-          {/* Terms & Conditions */}
-          <Pressable
-            style={styles.termsRow}
-            onPress={() => setAgree(!agree)}
-          >
-            <View style={[styles.checkbox, agree && styles.checkboxChecked]} />
-            <Text style={styles.termsText}>I agree to the Terms & Conditions</Text>
+    <View style={s.page}>
+      <View style={[s.top, { paddingHorizontal: compact ? 20 : 26 }]}><Text style={s.logo}><Text style={{ color: '#168653' }}>Bulk</Text><Text style={{ color: '#F7941D' }}>Share</Text></Text></View>
+      <KeyboardAvoidingView style={s.panel} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { paddingHorizontal: compact ? 20 : 26 }]} showsVerticalScrollIndicator={false}>
+          <Text style={s.title}>Create account</Text>
+          <Text style={s.sub}>Let's get you started</Text>
+          {fields.map((field, i) => (
+            <View style={s.field} key={field.placeholder}>
+              {i === 2 && <Text style={s.prefix}>+234</Text>}
+              <TextInput
+                value={field.value}
+                onChangeText={field.change}
+                placeholder={field.placeholder}
+                placeholderTextColor="#B5CDBF"
+                keyboardType={field.type}
+                autoCapitalize={field.caps}
+                autoCorrect={false}
+                secureTextEntry={field.secure}
+                textContentType={i === 0 ? 'name' : i === 1 ? 'emailAddress' : i === 3 ? 'newPassword' : 'none'}
+                style={s.input}
+                returnKeyType={i === fields.length - 1 ? 'done' : 'next'}
+              />
+              {i >= 3 && <Pressable onPress={() => setShow(!show)} hitSlop={10}><Ionicons name={show ? 'eye-off' : 'eye'} color="#D7E6DC" size={21} /></Pressable>}
+            </View>
+          ))}
+          <Pressable style={s.terms} onPress={() => setAgree(!agree)}><Ionicons name={agree ? 'checkbox' : 'square-outline'} color="#F7941D" size={20} /><Text style={s.small}> I agree to the Terms & Conditions</Text></Pressable>
+          {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+          <Pressable style={[s.button, loading && s.buttonDisabled]} disabled={loading} onPress={submit}>
+            {loading ? <><ActivityIndicator color="#fff" /><Text style={s.buttonText}>Creating your account…</Text></> : <Text style={s.buttonText}>Create account</Text>}
           </Pressable>
-
-          {/* Sign Up Button */}
-          <Pressable style={styles.button}>
-            <Text style={styles.buttonText}>Sign up</Text>
-          </Pressable>
-
-          {/* Already have account */}
-          <View style={styles.loginRow}>
-            <Text style={styles.alreadyText}>Already have an Account? </Text>
-            <Pressable onPress={() => router.push('/loginpage')}>
-              <Text style={styles.signIn}>Sign In</Text>
-            </Pressable>
-          </View>
+          <SocialAuthButtons onError={setError} />
+          <View style={s.footer}><Text style={s.small}>Already have an account? </Text><Pressable onPress={() => router.replace('/welcomepage')}><Text style={s.link}>Sign in</Text></Pressable></View>
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8F4E8',
-  },
-  topSection: {
-    height: 160,
-    justifyContent: 'flex-end',
-    paddingHorizontal: 25,
-    paddingBottom: 15,
-  },
-  logo: {
-    fontSize: 36,
-    fontWeight: 'bold',
-  },
-  bulk: {
-    color: '#2E7D32',
-  },
-  share: {
-    color: '#F57C00',
-  },
-  greenSection: {
-    flex: 1,
-    backgroundColor: '#1B5E20',
-    borderTopRightRadius: 120,
-    paddingHorizontal: 25,
-    paddingTop: 30,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: 'white',
-  },
-  subtitle: {
-    color: '#ccc',
-    marginBottom: 25,
-    marginTop: 4,
-  },
-  input: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#4CAF50',
-    color: 'white',
-    fontSize: 16,
-    paddingVertical: 12,
-    marginBottom: 18,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#4CAF50',
-    marginBottom: 18,
-    paddingBottom: 8,
-  },
-  flag: {
-    fontSize: 18,
-    marginRight: 6,
-  },
-  code: {
-    color: 'white',
-    fontSize: 16,
-    marginRight: 10,
-  },
-  phoneInput: {
-    flex: 1,
-    color: 'white',
-    fontSize: 16,
-  },
-  termsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 25,
-  },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    marginRight: 10,
-  },
-  checkboxChecked: {
-    backgroundColor: '#F57C00',
-  },
-  termsText: {
-    color: 'white',
-    fontSize: 14,
-  },
-  button: {
-    backgroundColor: '#F5A623',
-    paddingVertical: 16,
-    borderRadius: 30,
-    alignItems: 'center',
-    marginBottom: 25,
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  loginRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: 40,
-  },
-  alreadyText: {
-    color: '#ccc',
-  },
-  signIn: {
-    color: 'white',
-    fontWeight: '600',
-  },
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#FFF2E3' },
+  top: { minHeight: 112, justifyContent: 'flex-end', paddingBottom: 18 },
+  logo: { fontSize: 27, fontWeight: '900' },
+  panel: { flex: 1, minHeight: 0, backgroundColor: '#176344', borderTopRightRadius: 76, paddingTop: 26 },
+  content: { flexGrow: 1, paddingBottom: 36 },
+  title: { fontSize: 25, fontWeight: '800', color: '#fff' },
+  sub: { fontSize: 14, color: '#D0E4D8', marginTop: 6, marginBottom: 20 },
+  field: { minHeight: 58, borderWidth: 1, borderColor: '#6AA184', borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.07)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10, marginBottom: 13 },
+  prefix: { color: '#E6F1E9', fontSize: 15, fontWeight: '600' },
+  input: { flex: 1, minWidth: 0, minHeight: 54, color: '#fff', fontSize: 16, paddingVertical: 10 },
+  terms: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: 5 },
+  small: { fontSize: 13, color: '#D7E6DC' },
+  button: { minHeight: 54, backgroundColor: '#F7941D', borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, marginTop: 18 },
+  buttonDisabled: { opacity: 0.75 },
+  buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24, minHeight: 44 },
+  link: { color: '#F6A13A', fontSize: 14, fontWeight: '800' },
+  error: { color: '#FFE0D9', fontSize: 13, lineHeight: 19, marginTop: 8 },
 });

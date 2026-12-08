@@ -1,0 +1,4 @@
+import {router} from 'expo-router'; import {View,Text,Pressable,StyleSheet} from 'react-native'; import {Ionicons} from '@expo/vector-icons';
+const tabs=[{name:'Home',route:'/tabs/home',icon:'home-outline'},{name:'Groups',route:'/tabs/groups',icon:'people-outline'},{name:'Orders',route:'/tabs/orders',icon:'receipt-outline'},{name:'Profile',route:'/tabs/profile',icon:'person-outline'}] as const;
+export default function DesignTabBar(){return <View style={s.bar}>{tabs.map(t=><Pressable key={t.name} style={s.item} onPress={()=>router.replace(t.route)}><Ionicons name={t.icon} size={17} color="#176344"/><Text style={s.label}>{t.name}</Text></Pressable>)}</View>}
+const s=StyleSheet.create({bar:{height:53,backgroundColor:'#FFF9F1',borderTopWidth:1,borderTopColor:'#E9DED0',flexDirection:'row',justifyContent:'space-around',alignItems:'center'},item:{alignItems:'center',justifyContent:'center',gap:2,flex:1},label:{fontSize:8,color:'#176344',fontWeight:'700'}});
