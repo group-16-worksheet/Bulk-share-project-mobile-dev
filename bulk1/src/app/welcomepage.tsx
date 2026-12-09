@@ -37,7 +37,6 @@ export default function Login() {
       setLoading(false);
     }
   };
-
   return <View style={s.page}>
     <StatusBar barStyle="dark-content" />
     <View style={[s.top, { paddingHorizontal: compact ? 20 : 26 }]}><Text style={s.logo}><Text style={s.bulk}>Bulk</Text><Text style={s.share}>Share</Text></Text></View>
